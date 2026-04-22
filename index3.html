@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuse Js Project</title>
+</head>
+
+<body>
+
+    <input type="text" id="searchInput" placeholder="Search..." />
+    <div id="results"></div>
+
+    <script src="fuse.js"></script>
+
+    <script>
+
+        let fuse = null;
+        let isLoading = false;
+        let isLoaded = false;
+
+        const resultsDiv = document.getElementById("results");
+        const input = document.getElementById("searchInput");
+
+        input.addEventListener("input", async function (e) {
+            const query = e.target.value.trim();
+
+            // If empty input → clear results
+            if (!query) {
+                resultsDiv.innerHTML = "";
+                return;
+            }
+
+            // First time loading
+            if (!isLoaded && !isLoading) {
+                isLoading = true;
+                resultsDiv.innerHTML = "<p>Loading search...</p>";
+
+                try {
+                    const data = await fetch("data/search500.json").then(res => res.json());
+
+                    fuse = new Fuse(data, {
+                        keys: ["title", "content"],
+                        threshold: 0.3,
+                    });
+
+                    isLoaded = true;
+                    isLoading = false;
+                } catch (err) {
+                    resultsDiv.innerHTML = "<p>Error loading search data</p>";
+                    console.error(err);
+                    return;
+                }
+            }
+
+            // If still loading, don't search yet
+            if (!fuse) return;
+
+            // Perform search
+            const results = fuse.search(query);
+
+            // Handle no results
+            if (results.length === 0) {
+                resultsDiv.innerHTML = "<p>No results found</p>";
+                return;
+            }
+
+            // Display results
+            let html = "";
+            results.forEach(r => {
+                const item = r.item;
+
+                html += `
+                        <div style="margin-bottom:10px;">
+                            <a href="${item.url}"><strong>${item.title}</strong></a>
+                            <p>${item.content.substring(0, 100)}...</p>
+                        </div>
+                        `;
+            });
+
+            resultsDiv.innerHTML = html;
+        });
+
+    </script>
+
+</body>
+
+</html>

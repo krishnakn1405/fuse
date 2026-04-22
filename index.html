@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fuse Js Project - Modal Search</title>
+    <title></title>
+</head>
+
+<style>
+    body {
+        font-family: Arial, sans-serif;
+    }
+
+    /* 🔍 Button */
+    #openSearch {
+        padding: 10px 16px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    /* 🌑 Modal overlay */
+    #searchModal {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 9999;
+    }
+
+    /* 📦 Modal box */
+    .modal-content {
+        background: #fff;
+        width: 90%;
+        max-width: 600px;
+        margin: 80px auto;
+        padding: 20px;
+        border-radius: 10px;
+        position: relative;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+    }
+
+    /* ❌ Close button */
+    #closeSearch {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        border: none;
+        background: none;
+        font-size: 18px;
+        cursor: pointer;
+    }
+
+    /* 🔎 Input */
+    #searchInput {
+        width: 100%;
+        padding: 12px;
+        font-size: 16px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        outline: none;
+    }
+
+    #searchInput:focus {
+        border-color: #007bff;
+    }
+
+    /* 📄 Results */
+    #results {
+        margin-top: 15px;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+
+    /* 📌 Result item */
+    .result-item {
+        padding: 10px 0;
+        border-bottom: 1px solid #eee;
+    }
+
+    .result-item a {
+        text-decoration: none;
+        color: #007bff;
+        font-weight: bold;
+    }
+
+    .result-item a:hover {
+        text-decoration: underline;
+    }
+
+    .result-item p {
+        margin: 5px 0;
+        color: #555;
+        font-size: 14px;
+    }
+
+    /* 🧠 Messages */
+    .message {
+        color: #777;
+        font-size: 14px;
+        padding: 10px 0;
+    }
+</style>
+</head>
+
+<body>
+
+    <!-- 🔍 Button -->
+    <button id="openSearch">Search</button>
+
+    <!-- 🔎 Modal -->
+    <div id="searchModal">
+        <div class="modal-content">
+
+            <button id="closeSearch">✖</button>
+
+            <input type="text" id="searchInput" placeholder="Search posts..." />
+
+            <div id="results"></div>
+
+        </div>
+    </div>
+
+    <script>
+        let fuse = null;
+        let loaded = false;
+        let loading = false;
+
+        const modal = document.getElementById("searchModal");
+        const openBtn = document.getElementById("openSearch");
+        const closeBtn = document.getElementById("closeSearch");
+        const input = document.getElementById("searchInput");
+        const resultsDiv = document.getElementById("results");
+
+        // Load Fuse.js dynamically
+        function loadFuseScript() {
+            return new Promise((resolve, reject) => {
+                if (window.Fuse) return resolve();
+
+                const script = document.createElement("script");
+                script.src = "fuse.js";
+                script.onload = resolve;
+                script.onerror = reject;
+                document.body.appendChild(script);
+            });
+        }
+
+        // Open modal
+        openBtn.onclick = async () => {
+            modal.style.display = "block";
+            document.body.style.overflow = "hidden";
+            input.focus();
+
+            if (!loaded && !loading) {
+                loading = true;
+                resultsDiv.innerHTML = '<p class="message">Loading search...</p>';
+
+                try {
+                    await loadFuseScript();
+
+                    const data = await fetch("data/search5000.json").then(res => res.json());
+
+                    fuse = new Fuse(data, {
+                        keys: [
+                            { name: "title", weight: 0.7 },
+                            { name: "content", weight: 0.3 }
+                        ],
+                        threshold: 0.3
+                    });
+
+                    loaded = true;
+                    loading = false;
+
+                    resultsDiv.innerHTML = '<p class="message">Start typing to search...</p>';
+
+                } catch (err) {
+                    resultsDiv.innerHTML = '<p class="message">Error loading search</p>';
+                }
+            }
+        };
+
+        // Close modal
+        closeBtn.onclick = () => {
+            modal.style.display = "none";
+            document.body.style.overflow = "auto";
+        };
+
+        // Close on outside click
+        window.onclick = (e) => {
+            if (e.target === modal) {
+                modal.style.display = "none";
+                document.body.style.overflow = "auto";
+            }
+        };
+
+        // Close on ESC
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                modal.style.display = "none";
+                document.body.style.overflow = "auto";
+            }
+        });
+
+        // Search logic
+        input.addEventListener("input", function (e) {
+            const query = e.target.value.trim();
+
+            if (!query) {
+                resultsDiv.innerHTML = "";
+                return;
+            }
+
+            if (!fuse) return;
+
+            const results = fuse.search(query);
+
+            if (results.length === 0) {
+                resultsDiv.innerHTML = '<p class="message">No results found</p>';
+                return;
+            }
+
+            let html = "";
+
+            results.slice(0, 8).forEach(r => {
+                const item = r.item;
+
+                html += `
+      <div class="result-item">
+        <a href="${item.url}">${item.title}</a>
+        <p>${item.content.substring(0, 100)}...</p>
+      </div>
+    `;
+            });
+
+            resultsDiv.innerHTML = html;
+        });
+    </script>
+
+</body>
+
+</html>
